@@ -1,3 +1,14 @@
 /.pytest_cache
 /venv
 /.env
+
+# SQLite database
+appforge.db
+appforge.db-journal
+appforge.db-wal
+appforge.db-shm
+
+# Python and test output
+__pycache__/
+*.pyc
+.coverage

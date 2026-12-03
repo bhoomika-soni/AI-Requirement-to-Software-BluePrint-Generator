@@ -1,3 +1,4 @@
+import os
 import sys
 from pathlib import Path
 import pytest
@@ -6,6 +7,9 @@ import pytest
 # Ensure repository root is importable for package-qualified imports
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
+
+# A throwaway secret for tests. Must be set before backend.config is imported.
+os.environ["JWT_SECRET"] = "test-only-secret-0123456789-abcdefghijklmnop"
 
 
 @pytest.fixture

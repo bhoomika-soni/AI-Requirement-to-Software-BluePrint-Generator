@@ -1,13 +1,16 @@
 import sys
+from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Dict
 
 if __package__ in (None, ""):
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Request
+from fastapi.exception_handlers import request_validation_exception_handler
+from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import PlainTextResponse
+from fastapi.responses import JSONResponse, PlainTextResponse
 from pydantic import BaseModel
 
 from backend.pipeline.stage1_intent import extract_intent
@@ -16,6 +19,9 @@ from backend.pipeline.stage3_schemas import enrich_schemas
 from backend.pipeline.stage4_validator import check_consistency
 from backend.pipeline.stage5_assembly import assemble_final
 from backend.llm.client import get_llm_client
+from backend.database import init_db
+from backend import config
+from backend.routes.auth import router as auth_router
 
 # Shared LLM client (factory inspects env)
 try:
@@ -26,7 +32,17 @@ except Exception:
 # In-memory spec store for export endpoints (keyed by spec_id)
 _spec_store: Dict[str, dict] = {}
 
+
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    """Check settings and create tables before the server handles requests."""
+    config.validate_auth_settings()
+    init_db()
+    yield
+
+
 app = FastAPI(
+    lifespan=lifespan,
     title="AI Requirement-to-Software BluePrint Generator",
     description="AI-Powered Application Architecture & Blueprint Generator",
     version="2.0.0",
@@ -39,6 +55,7 @@ app = FastAPI(
         "url": "https://opensource.org/licenses/MIT",
     },
     openapi_tags=[
+        {"name": "auth", "description": "Accounts and login sessions"},
         {"name": "pipeline", "description": "Core generation pipeline endpoints"},
         {"name": "export", "description": "Export generated specifications"},
         {"name": "health", "description": "Service health check"},
@@ -46,14 +63,26 @@ app = FastAPI(
 )
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=[
-        "http://localhost:5173",
-        "http://127.0.0.1:5173"
-    ],
+    allow_origins=config.ALLOWED_ORIGINS,
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+
+app.include_router(auth_router)
+
+
+@app.exception_handler(RequestValidationError)
+async def validation_error_handler(request: Request, error: RequestValidationError):
+    """Keep submitted values, such as passwords, out of auth error responses."""
+    if not request.url.path.startswith("/auth"):
+        return await request_validation_exception_handler(request, error)
+    details = [
+        {"loc": list(item["loc"]), "msg": item["msg"], "type": item["type"]}
+        for item in error.errors()
+    ]
+    return JSONResponse(status_code=422, content={"detail": details})
 
 
 class CompileRequest(BaseModel):
