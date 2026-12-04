@@ -4,6 +4,7 @@
 
 export interface CompileRequest {
   prompt: string;
+  project_name?: string;
 }
 
 // ---------------------------------------------------------------------------

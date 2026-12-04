@@ -2,8 +2,15 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState } 
 import type { ReactNode } from 'react';
 
 import { ApiError, setAuthHandlers, setCsrfToken } from '@/services/apiClient';
-import { fetchCurrentUser, loginUser, logoutUser, registerUser } from '@/services/authService';
-import type { AuthResponse, LoginRequest, RegisterRequest, User } from '@/types/auth';
+import {
+  changeUserPassword,
+  fetchCurrentUser,
+  loginUser,
+  logoutUser,
+  registerUser,
+  updateProfile,
+} from '@/services/authService';
+import type { AuthResponse, ChangePasswordRequest, LoginRequest, RegisterRequest, User } from '@/types/auth';
 
 type AuthStatus = 'loading' | 'authenticated' | 'anonymous' | 'unreachable';
 
@@ -14,6 +21,8 @@ interface AuthValue {
   login: (body: LoginRequest) => Promise<void>;
   register: (body: RegisterRequest) => Promise<void>;
   logout: () => Promise<void>;
+  updateName: (name: string) => Promise<void>;
+  changePassword: (body: ChangePasswordRequest) => Promise<void>;
   retry: () => void;
 }
 
@@ -86,9 +95,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     signOut(false);
   }, [signOut]);
 
+  const updateName = useCallback(async (name: string) => setUser(await updateProfile(name)), []);
+
+  // The server issues a new session, so the new CSRF token must be stored.
+  const changePassword = useCallback(
+    async (body: ChangePasswordRequest) => signIn(await changeUserPassword(body)),
+    [signIn],
+  );
+
   const value = useMemo(
-    () => ({ status, user, sessionExpired, login, register, logout, retry: () => void check() }),
-    [status, user, sessionExpired, login, register, logout, check],
+    () => ({
+      status, user, sessionExpired, login, register, logout, updateName, changePassword,
+      retry: () => void check(),
+    }),
+    [status, user, sessionExpired, login, register, logout, updateName, changePassword, check],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

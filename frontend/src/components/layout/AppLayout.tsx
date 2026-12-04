@@ -1,8 +1,8 @@
-import { useState } from 'react';
 import type { ReactNode } from 'react';
 
 import { Brand } from '@/components/Brand';
 import { useAuth } from '@/context/AuthContext';
+import { useLogout } from '@/hooks/useLogout';
 import { Link, useRouter } from '@/router/router';
 
 const NAV_ITEMS = [
@@ -13,23 +13,9 @@ const NAV_ITEMS = [
 ];
 
 export function AppLayout({ children }: { children: ReactNode }) {
-  const { user, logout } = useAuth();
-  const { path, navigate } = useRouter();
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
-  const handleLogout = async () => {
-    setBusy(true);
-    setError(null);
-    try {
-      await logout();
-      navigate('/login', { replace: true });
-    } catch (caught) {
-      // Stay logged in on screen if the server did not confirm the logout.
-      setError(caught instanceof Error ? caught.message : 'Logout failed.');
-      setBusy(false);
-    }
-  };
+  const { user } = useAuth();
+  const { path } = useRouter();
+  const { handleLogout, busy, error } = useLogout();
 
   return (
     <div className="layout">
@@ -41,7 +27,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
               key={item.to}
               to={item.to}
               className="sidebar__link"
-              aria-current={path === item.to ? 'page' : undefined}
+              aria-current={path === item.to || path.startsWith(`${item.to}/`) ? 'page' : undefined}
             >
               <span aria-hidden="true">{item.icon}</span>
               {item.label}

@@ -4,7 +4,6 @@ import type {
   APIEndpoint,
   DBTable,
   DomainWorkflow,
-  IntentOutput,
   Relationship,
   ValidationResult,
 } from '@/types/compiler';
@@ -18,7 +17,7 @@ type ResultSectionProps = {
   children: React.ReactNode;
 };
 
-function Section({ title, subtitle, children }: ResultSectionProps) {
+export function Section({ title, subtitle, children }: ResultSectionProps) {
   return (
     <section className="panel result-section">
       <header className="result-section__header">
@@ -47,7 +46,7 @@ function KeyValue({ label, value }: KeyValueProps) {
   );
 }
 
-function RecordList({ items }: { items: string[] }) {
+export function RecordList({ items }: { items: string[] }) {
   return (
     <div className="tag-list">
       {items.map((item) => (
@@ -59,7 +58,7 @@ function RecordList({ items }: { items: string[] }) {
   );
 }
 
-function JsonTable({ rows }: { rows: Array<{ label: string; value: string }> }) {
+export function JsonTable({ rows }: { rows: Array<{ label: string; value: string }> }) {
   return (
     <dl className="kv-grid">
       {rows.map((row) => (
@@ -70,82 +69,9 @@ function JsonTable({ rows }: { rows: Array<{ label: string; value: string }> }) 
 }
 
 // ---------------------------------------------------------------------------
-// Intent panel
-// ---------------------------------------------------------------------------
-function IntentPanel({ intent, generatedAt }: { intent: IntentOutput; generatedAt: string }) {
-  const nfrs = intent.non_functional_requirements ?? {};
-  const arch = intent.architecture_recommendations ?? {};
-  const deploy = intent.deployment_recommendations ?? {};
-
-  return (
-    <>
-      <JsonTable
-        rows={[
-          { label: 'App Name', value: intent.app_name },
-          { label: 'Type', value: toTitleCase(intent.app_type) },
-          { label: 'Target Users', value: intent.target_users },
-          { label: 'Auth Required', value: formatBoolean(intent.auth_required) },
-          { label: 'Generated', value: generatedAt },
-        ]}
-      />
-      <div className="inline-blocks">
-        <div>
-          <span>Features</span>
-          <RecordList items={intent.core_features} />
-        </div>
-        <div>
-          <span>Roles</span>
-          <RecordList items={intent.user_roles} />
-        </div>
-        <div>
-          <span>Entities</span>
-          <RecordList items={intent.data_entities} />
-        </div>
-      </div>
-
-      {Object.keys(nfrs).length > 0 && (
-        <div className="nfr-block">
-          <p className="eyebrow" style={{ marginTop: '1.25rem' }}>Non-Functional Requirements</p>
-          {Object.entries(nfrs).map(([category, items]) =>
-            items.length > 0 ? (
-              <div key={category} className="nfr-category">
-                <span className="nfr-category__label">{toTitleCase(category.replace(/_/g, ' '))}</span>
-                <RecordList items={items} />
-              </div>
-            ) : null
-          )}
-        </div>
-      )}
-
-      {Object.keys(arch).length > 0 && (
-        <div className="nfr-block">
-          <p className="eyebrow" style={{ marginTop: '1.25rem' }}>Architecture Recommendations</p>
-          <dl className="kv-grid">
-            {Object.entries(arch).map(([k, v]) => (
-              <KeyValue key={k} label={toTitleCase(k.replace(/_/g, ' '))} value={v} />
-            ))}
-          </dl>
-        </div>
-      )}
-
-      {Object.keys(deploy).length > 0 && (
-        <div className="nfr-block">
-          <p className="eyebrow" style={{ marginTop: '1.25rem' }}>Deployment Recommendations</p>
-          <dl className="kv-grid">
-            {Object.entries(deploy).map(([k, v]) => (
-              <KeyValue key={k} label={toTitleCase(k.replace(/_/g, ' '))} value={v} />
-            ))}
-          </dl>
-        </div>
-      )}
-    </>
-  );
-}
-
-// ---------------------------------------------------------------------------
 // Table card
 // ---------------------------------------------------------------------------
-function TableCard({ table }: { table: DBTable }) {
+export function TableCard({ table }: { table: DBTable }) {
   return (
     <article className="table-card">
       <div className="table-card__header">
@@ -184,7 +110,7 @@ function formatResponsePreview(schema: Record<string, unknown>): string {
   }
 }
 
-function EndpointCard({ endpoint }: { endpoint: APIEndpoint }) {
+export function EndpointCard({ endpoint }: { endpoint: APIEndpoint }) {
   const preview = formatResponsePreview(endpoint.response_schema);
   return (
     <article className="spec-card">
@@ -204,7 +130,7 @@ function EndpointCard({ endpoint }: { endpoint: APIEndpoint }) {
 // ---------------------------------------------------------------------------
 // Relationship card
 // ---------------------------------------------------------------------------
-function RelationshipCard({ relationship }: { relationship: Relationship }) {
+export function RelationshipCard({ relationship }: { relationship: Relationship }) {
   return (
     <article className="spec-card spec-card--compact">
       <div className="spec-card__header">
@@ -221,7 +147,7 @@ function RelationshipCard({ relationship }: { relationship: Relationship }) {
 // ---------------------------------------------------------------------------
 // Access rule card
 // ---------------------------------------------------------------------------
-function AccessRuleCard({ rule }: { rule: AccessRule }) {
+export function AccessRuleCard({ rule }: { rule: AccessRule }) {
   return (
     <article className="spec-card spec-card--compact">
       <div className="spec-card__header">
@@ -236,7 +162,7 @@ function AccessRuleCard({ rule }: { rule: AccessRule }) {
 // ---------------------------------------------------------------------------
 // Workflow card
 // ---------------------------------------------------------------------------
-function WorkflowCard({ workflow }: { workflow: DomainWorkflow }) {
+export function WorkflowCard({ workflow }: { workflow: DomainWorkflow }) {
   return (
     <article className="table-card">
       <div className="table-card__header">
@@ -262,7 +188,7 @@ function WorkflowCard({ workflow }: { workflow: DomainWorkflow }) {
 // ---------------------------------------------------------------------------
 // Validation card
 // ---------------------------------------------------------------------------
-function ValidationCard({ validation }: { validation: ValidationResult }) {
+export function ValidationCard({ validation }: { validation: ValidationResult }) {
   const issueGroups = [
     { title: 'Errors', items: validation.issues.filter((issue) => issue.severity === 'error') },
     { title: 'Warnings', items: validation.warnings.filter((issue) => issue.severity === 'warning') },
@@ -321,87 +247,6 @@ function ValidationCard({ validation }: { validation: ValidationResult }) {
           </div>
         ))}
       </div>
-    </div>
-  );
-}
-
-// ---------------------------------------------------------------------------
-// Main export
-// ---------------------------------------------------------------------------
-type CompilerResultsProps = {
-  intent: IntentOutput;
-  validation: ValidationResult;
-  tables: DBTable[];
-  endpoints: APIEndpoint[];
-  relationships: Relationship[];
-  accessRules: AccessRule[];
-  workflows: DomainWorkflow[];
-  appType: string;
-  generatedAt: string;
-};
-
-export function ResultSectionView({
-  intent,
-  validation,
-  tables,
-  endpoints,
-  relationships,
-  accessRules,
-  workflows,
-  appType,
-  generatedAt,
-}: CompilerResultsProps) {
-  const crudEndpoints = endpoints.filter((ep) => !ep.path.includes('/assign') && !ep.path.includes('/complete') && !ep.path.includes('/checkout') && !ep.path.includes('/book') && !ep.path.includes('/like') && !ep.path.includes('/follow') && !ep.path.includes('/process') && !ep.path.includes('/mark') && !ep.path.includes('/submit') && !ep.path.includes('/search') && !ep.path.includes('/status') && !ep.path.includes('/dashboard') && !ep.path.includes('/history') && !ep.path.includes('/schedule') && !ep.path.includes('/report') && !ep.path.includes('/send') && !ep.path.includes('/move') && !ep.path.includes('/convert') && !ep.path.includes('/log') && !ep.path.includes('/track') && !ep.path.includes('/cancel') && !ep.path.includes('/upload') && !ep.path.includes('/invoice') && !ep.path.includes('/availability') && !ep.path.includes('/reserve') && !ep.path.includes('/featured') && !ep.path.includes('/feed') && !ep.path.includes('/followers') && !ep.path.includes('/following') && !ep.path.includes('/share') && !ep.path.includes('/note') && !ep.path.includes('/upcoming') && !ep.path.includes('/variance') && !ep.path.includes('/balance') && !ep.path.includes('/cash') && !ep.path.includes('/performance') && !ep.path.includes('/timetable') && !ep.path.includes('/publish') && !ep.path.includes('/summary') && !ep.path.includes('/clear') && !ep.path.includes('/add') && !ep.path.includes('/read') && !ep.path.includes('/overview'));
-  const businessEndpoints = endpoints.filter((ep) => !crudEndpoints.includes(ep));
-
-  return (
-    <div className="results-grid">
-      <Section title="Intent & Architecture" subtitle={appType}>
-        <IntentPanel intent={intent} generatedAt={generatedAt} />
-      </Section>
-
-      <Section title="Validation Report" subtitle="Pipeline quality and repair status">
-        <ValidationCard validation={validation} />
-      </Section>
-
-      <Section title="Database Schema" subtitle={`${tables.length} tables`}>
-        {tables.map((table) => <TableCard key={table.name} table={table} />)}
-      </Section>
-
-      <Section title="CRUD API Endpoints" subtitle={`${crudEndpoints.length} routes`}>
-        {crudEndpoints.map((endpoint) => (
-          <EndpointCard key={`${endpoint.method}:${endpoint.path}`} endpoint={endpoint} />
-        ))}
-      </Section>
-
-      {businessEndpoints.length > 0 && (
-        <Section title="Business API Endpoints" subtitle={`${businessEndpoints.length} domain-specific routes`}>
-          {businessEndpoints.map((endpoint) => (
-            <EndpointCard key={`${endpoint.method}:${endpoint.path}`} endpoint={endpoint} />
-          ))}
-        </Section>
-      )}
-
-      {workflows.length > 0 && (
-        <Section title="Application Workflows" subtitle={`${workflows.length} workflows`}>
-          {workflows.map((wf) => <WorkflowCard key={wf.name} workflow={wf} />)}
-        </Section>
-      )}
-
-      <Section title="Relationships" subtitle={`${relationships.length} links`}>
-        {relationships.map((relationship) => (
-          <RelationshipCard
-            key={`${relationship.source_table}.${relationship.source_field}`}
-            relationship={relationship}
-          />
-        ))}
-      </Section>
-
-      <Section title="Access Control Rules" subtitle={`${accessRules.length} permissions`}>
-        {accessRules.map((rule) => (
-          <AccessRuleCard key={`${rule.role}:${rule.resource}`} rule={rule} />
-        ))}
-      </Section>
     </div>
   );
 }

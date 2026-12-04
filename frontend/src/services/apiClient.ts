@@ -36,6 +36,8 @@ interface RequestOptions {
   timeoutMs?: number;
   /** Set for calls where a 401 does not mean the session expired. */
   skipAuthHandling?: boolean;
+  /** Called with the successful response, for reading headers. */
+  onResponse?: (response: Response) => void;
 }
 
 function readMessage(details: unknown, status: number): string {
@@ -49,7 +51,7 @@ function readMessage(details: unknown, status: number): string {
 }
 
 export async function apiRequest<T>(path: string, options: RequestOptions = {}): Promise<T> {
-  const { method = 'GET', body, timeoutMs = 20000, skipAuthHandling = false } = options;
+  const { method = 'GET', body, timeoutMs = 20000, skipAuthHandling = false, onResponse } = options;
   const headers: Record<string, string> = {};
   if (body !== undefined) headers['Content-Type'] = 'application/json';
   if (method !== 'GET' && csrfToken) headers['X-CSRF-Token'] = csrfToken;
@@ -95,6 +97,7 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
       throw new ApiError(message, response.status, data);
     }
 
+    onResponse?.(response);
     return data as T;
   } finally {
     window.clearTimeout(timeoutId);

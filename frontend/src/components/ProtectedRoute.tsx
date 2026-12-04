@@ -7,7 +7,7 @@ const APP_PATHS = ['/dashboard', '/new', '/history', '/settings'];
 
 /** Only ever redirect to a page inside this app. */
 function safeNext(next: string | null): string {
-  return next && APP_PATHS.includes(next) ? next : '/dashboard';
+  return next && (APP_PATHS.includes(next) || /^\/history\/\d+$/.test(next)) ? next : '/dashboard';
 }
 
 function SessionStatus() {

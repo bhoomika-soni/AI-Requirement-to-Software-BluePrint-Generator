@@ -9,6 +9,11 @@ const DEFAULT_PROMPT =
 export interface UseCompilerState {
   prompt: string;
   setPrompt: (value: string) => void;
+  projectName: string;
+  setProjectName: (value: string) => void;
+  /** The requirement that produced the current result. */
+  submittedPrompt: string;
+  savedId: number | null;
 
   // names expected by DashboardPage
   data: CompileResponse | null;
@@ -25,6 +30,9 @@ export interface UseCompilerState {
 
 export function useCompiler(): UseCompilerState {
   const [prompt, setPrompt] = useState(DEFAULT_PROMPT);
+  const [projectName, setProjectName] = useState('');
+  const [submittedPrompt, setSubmittedPrompt] = useState('');
+  const [savedId, setSavedId] = useState<number | null>(null);
   const [result, setResult] = useState<CompileResponse | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -47,11 +55,15 @@ export function useCompiler(): UseCompilerState {
     setErrorDetails(null);
 
     try {
-      const data = await compileApplication({
-        prompt: prompt.trim(),
+      const requirement = prompt.trim();
+      const { blueprint, savedId: id } = await compileApplication({
+        prompt: requirement,
+        project_name: projectName.trim() || undefined,
       });
 
-      setResult(data);
+      setResult(blueprint);
+      setSubmittedPrompt(requirement);
+      setSavedId(id);
       setLastUpdatedAt(new Date().toISOString());
     } catch (err) {
       if (err instanceof CompilerApiError) {
@@ -67,10 +79,13 @@ export function useCompiler(): UseCompilerState {
     } finally {
       setLoading(false);
     }
-  }, [prompt]);
+  }, [prompt, projectName]);
 
   const reset = useCallback(() => {
     setPrompt(DEFAULT_PROMPT);
+    setProjectName('');
+    setSubmittedPrompt('');
+    setSavedId(null);
     setResult(null);
     setError(null);
     setErrorDetails(null);
@@ -80,6 +95,10 @@ export function useCompiler(): UseCompilerState {
   return {
     prompt,
     setPrompt,
+    projectName,
+    setProjectName,
+    submittedPrompt,
+    savedId,
 
     // aliases expected by DashboardPage
     data: result,

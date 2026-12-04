@@ -1,107 +1,76 @@
+import { useState } from 'react';
+
+import { FormField } from '@/components/auth/FormField';
+import { BlueprintResult } from '@/components/blueprint/BlueprintResult';
 import { ErrorBanner } from '@/components/ErrorBanner';
 import { LoadingState } from '@/components/LoadingState';
 import { PromptInput } from '@/components/PromptInput';
-import { ResultSectionView } from '@/components/ResultSection';
-import { ScoreMeter } from '@/components/ScoreMeter';
 import { useCompiler } from '@/hooks/useCompiler';
-import { API_BASE } from '@/services/apiClient';
-
-function ExportButtons({ specId }: { specId: string }) {
-  const handleExportJson = () => {
-    window.open(`${API_BASE}/export/json/${specId}`, '_blank');
-  };
-
-  const handleExportMarkdown = () => {
-    window.open(`${API_BASE}/export/markdown/${specId}`, '_blank');
-  };
-
-  const handleExportPdf = () => {
-    window.print();
-  };
-
-  return (
-    <div className="export-buttons">
-      <p className="eyebrow" style={{ marginBottom: '0.5rem' }}>Export Blueprint</p>
-      <div className="export-button-row">
-        <button className="button button--ghost" type="button" onClick={handleExportJson} title="Download JSON blueprint">
-          ⬇ JSON
-        </button>
-        <button className="button button--ghost" type="button" onClick={handleExportMarkdown} title="Download Markdown blueprint">
-          📄 Markdown
-        </button>
-        <button className="button button--ghost" type="button" onClick={handleExportPdf} title="Print / Save as PDF">
-          🖨 PDF
-        </button>
-      </div>
-    </div>
-  );
-}
-
-function EmptyState() {
-  return (
-    <section className="panel empty-dashboard">
-      <div className="empty-dashboard__icon">⚙️</div>
-      <p className="eyebrow">Ready</p>
-      <h3>Your blueprint will appear here</h3>
-      <p>
-        Describe an application idea and AppForge AI will generate a complete software blueprint — including intent,
-        schema, APIs, relationships, access rules, workflows, and validation.
-      </p>
-      <p className="empty-dashboard__hint">
-        Pick a template from the prompt gallery or write your own description.
-      </p>
-    </section>
-  );
-}
+import { Link } from '@/router/router';
 
 export default function NewBlueprintPage() {
-  const { prompt, setPrompt, data, loading, error, submit, reset, canSubmit } = useCompiler();
+  const {
+    prompt, setPrompt, projectName, setProjectName, data, submittedPrompt, savedId,
+    loading, error, submit, reset,
+  } = useCompiler();
+  const [nameError, setNameError] = useState<string>();
 
-  const consistencyScore = data?.validation.consistency_score ?? 0;
-  const scoreBreakdown = data?.validation.score_breakdown;
+  const handleGenerate = () => {
+    if (!projectName.trim()) {
+      setNameError('Enter a project name.');
+      return;
+    }
+    setNameError(undefined);
+    void submit();
+  };
+
+  const handleReset = () => {
+    setNameError(undefined);
+    reset();
+  };
 
   return (
     <>
       <header className="page-header">
         <p className="eyebrow">New blueprint</p>
         <h1>Describe your application</h1>
-        <p>Each blueprint you generate here is saved to your account.</p>
+        <p>Each blueprint you generate here is saved to your history.</p>
       </header>
 
-      <section className="content-grid">
-        <div className="left-column">
-          <PromptInput
-            value={prompt}
-            onChange={setPrompt}
-            onGenerate={submit}
-            onReset={reset}
-            disabled={!canSubmit}
+      <div className="generator">
+        <section className="panel">
+          <FormField
+            label="Project name"
+            type="text"
+            value={projectName}
+            onChange={setProjectName}
+            autoComplete="off"
+            error={nameError}
+            maxLength={200}
           />
-          <ScoreMeter score={consistencyScore} breakdown={scoreBreakdown} />
-          {data?.spec_id && <ExportButtons specId={data.spec_id} />}
-          {error ? <ErrorBanner message={error} /> : null}
-        </div>
-
-        <div className="right-column">
-          {loading ? (
-            <LoadingState />
-          ) : data ? (
-            <ResultSectionView
-              intent={data.intent}
-              validation={data.validation}
-              tables={data.design.db_tables}
-              endpoints={data.design.api_endpoints}
-              relationships={data.design.relationships}
-              accessRules={data.design.access_rules}
-              workflows={data.design.workflows ?? []}
-              appType={data.intent.app_type}
-              generatedAt={data.generated_at}
-            />
-          ) : (
-            <EmptyState />
-          )}
-        </div>
-      </section>
+        </section>
+        <PromptInput
+          value={prompt}
+          onChange={setPrompt}
+          onGenerate={handleGenerate}
+          onReset={handleReset}
+          disabled={loading}
+        />
+        {error ? <ErrorBanner message={error} /> : null}
+        {loading ? <LoadingState /> : null}
+        {!loading && data ? (
+          <>
+            {savedId ? (
+              <p className="success-note" role="status">
+                Saved to your history. <Link to={`/history/${savedId}`}>Open saved blueprint</Link>
+              </p>
+            ) : (
+              <p className="notice" role="status">The server did not confirm that this result was saved.</p>
+            )}
+            <BlueprintResult key={data.spec_id} blueprint={data} requirement={submittedPrompt} />
+          </>
+        ) : null}
+      </div>
     </>
   );
 }
