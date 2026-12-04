@@ -12,11 +12,13 @@ export default defineConfig({
   server: {
     host: '0.0.0.0',
     port: 5173,
-    proxy: {
-      '/compile': {
-        target: 'http://localhost:8000',
-        changeOrigin: true,
-      },
-    },
+    // API requests are forwarded to FastAPI, so the browser sees one origin and
+    // the login cookies work without extra configuration.
+    proxy: Object.fromEntries(
+      ['/auth', '/projects', '/blueprints', '/compile', '/export', '/health'].map((prefix) => [
+        prefix,
+        { target: 'http://127.0.0.1:8000', changeOrigin: true },
+      ]),
+    ),
   },
 });
