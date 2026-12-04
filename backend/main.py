@@ -1,7 +1,9 @@
+import logging
 import sys
+from collections import OrderedDict
 from contextlib import asynccontextmanager
 from pathlib import Path
-from typing import Dict, Optional
+from typing import Optional
 
 if __package__ in (None, ""):
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
@@ -36,7 +38,10 @@ except Exception:
 
 # In-memory store for blueprints generated without login (keyed by spec_id).
 # Blueprints of logged-in users live only in SQLite, where ownership is checked.
-_spec_store: Dict[str, dict] = {}
+# It keeps only the newest entries so it cannot grow without limit.
+MAX_CACHED_SPECS = 200
+_spec_store: "OrderedDict[str, dict]" = OrderedDict()
+logger = logging.getLogger(__name__)
 
 
 @asynccontextmanager
@@ -157,12 +162,16 @@ def compile_full(
         validation = check_consistency(intent, design)
         final = assemble_final(intent, design, validation)
         result = final.model_dump(mode="json")
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=str(e))
+    except Exception:
+        # Details go to the server log, not to the client.
+        logger.exception("Blueprint generation failed")
+        raise HTTPException(status_code=500, detail="Blueprint generation failed. Please try again.")
 
     if user_id is None:
         # Cache for export
         _spec_store[final.spec_id] = result
+        while len(_spec_store) > MAX_CACHED_SPECS:
+            _spec_store.popitem(last=False)
         return result
 
     try:

@@ -10,6 +10,8 @@ sys.path.insert(0, str(ROOT))
 
 # A throwaway secret for tests. Must be set before backend.config is imported.
 os.environ["JWT_SECRET"] = "test-only-secret-0123456789-abcdefghijklmnop"
+# Tests must never call a real LLM, even if .env configures one.
+os.environ["LLM_PROVIDER"] = "disabled"
 
 
 @pytest.fixture

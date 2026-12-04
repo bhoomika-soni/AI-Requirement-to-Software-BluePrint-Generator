@@ -1,9 +1,10 @@
 from __future__ import annotations
 import json
 import logging
-import os
 import time
 from typing import Any, Dict, Optional
+
+from backend.config import get_setting
 
 from .base import LLMClientBase
 
@@ -22,21 +23,19 @@ class AnthropicLLMClient(LLMClientBase):
     It adds retry and exponential backoff behavior and attempts simple JSON parsing.
     """
 
-    def __init__(self, api_key: Optional[str] = None, model: Optional[str] = None, max_retries: int = 3, request_timeout: float = 30.0):
-        from dotenv import load_dotenv
+    def __init__(self, api_key: Optional[str] = None, model: Optional[str] = None, max_retries: int = 1, request_timeout: float = 30.0):
+        self.api_key = api_key or get_setting("ANTHROPIC_API_KEY", "")
+        self.model = model or get_setting("MODEL", "claude-opus-4-5")
+        self.max_retries = int(get_setting("MAX_RETRIES", str(max_retries)))
+        self.request_timeout = float(get_setting("REQUEST_TIMEOUT", str(request_timeout)))
+        self.max_tokens = int(get_setting("LLM_MAX_TOKENS", "8000"))
 
-        load_dotenv()
-        self.api_key = api_key or os.getenv("ANTHROPIC_API_KEY")
-        self.model = model or os.getenv("MODEL") or "claude-opus-4-5"
-        self.max_retries = int(os.getenv("MAX_RETRIES", str(max_retries)))
-        self.request_timeout = float(os.getenv("REQUEST_TIMEOUT", str(request_timeout)))
-
-        if anthropic is None:
-            logger.warning("`anthropic` package not available; AnthropicLLMClient will raise on calls unless mocked.")
+        if anthropic is None or not self.api_key:
+            logger.warning("LLM disabled: install `anthropic` and set ANTHROPIC_API_KEY. Using templates.")
             self.client = None
         else:
-            # create the real client
-            self.client = anthropic.Client(api_key=self.api_key)
+            # Retries are handled below, so the SDK's own retries are turned off.
+            self.client = anthropic.Anthropic(api_key=self.api_key, max_retries=0)
 
     def _call_with_retry(self, func, *args, **kwargs):
         attempt = 0
@@ -62,14 +61,13 @@ class AnthropicLLMClient(LLMClientBase):
         timeout = timeout or self.request_timeout
 
         def _call():
-            # Note: using messages API when available, mirror earlier usage patterns
-            resp = self.client.completions.create(model=self.model, prompt=prompt, max_tokens=1000)
-            # response content may vary depending on sdk version
-            if hasattr(resp, "completion"):
-                return resp.completion
-            if hasattr(resp, "text"):
-                return resp.text
-            return str(resp)
+            response = self.client.messages.create(
+                model=self.model,
+                max_tokens=self.max_tokens,
+                messages=[{"role": "user", "content": prompt}],
+                timeout=timeout,
+            )
+            return "".join(block.text for block in response.content if block.type == "text")
 
         return self._call_with_retry(_call)
 

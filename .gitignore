@@ -1,6 +1,6 @@
-/.pytest_cache
-/venv
+# Secrets
 /.env
+frontend/.env
 
 # SQLite database
 appforge.db
@@ -8,7 +8,15 @@ appforge.db-journal
 appforge.db-wal
 appforge.db-shm
 
-# Python and test output
+# Python
+venv/
+.venv/
 __pycache__/
 *.pyc
+.pytest_cache/
 .coverage
+backend/evaluation/evaluation_report.json
+
+# Frontend
+node_modules/
+frontend/dist/
